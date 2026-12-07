@@ -8,13 +8,14 @@ import { preview } from './desk/preview.js';
 import { concordance } from './nlp/concordance.js';
 import { extract } from './nlp/extract.js';
 import { coverage } from './nlp/coverage.js';
-import { search } from './nlp/search.js';
+import { unifiedSearch } from './nlp/query.js';
 import { events } from './chronicle/events.js';
 import { readDecisions } from './desk/decision.js';
 import { buildEdition,readRequest } from './desk/edition.js';
 import { worklist } from './desk/worklist.js';
 import { compareCorpora } from './desk/compare.js';
 import { Journal,readChange } from './desk/journal.js';
+import { traceBasis } from './desk/trace.js';
 import { issue,verify } from './export/edition-pack.js';
 import { load } from './export/io.js';
 
@@ -28,7 +29,9 @@ const help=[
   '  node dist/cli.js concordance CORPUS.json FILTER.json',
   '  node dist/cli.js fingerprint CORPUS.json',
   '  node dist/cli.js revise CORPUS.json REQUEST.json',
-  '  node dist/cli.js search CORPUS.json QUERY.json',
+  '  node dist/cli.js search CORPUS.json QUERY.json [JOURNAL_DIR]',
+  '  node dist/cli.js query CORPUS.json QUERY.json [JOURNAL_DIR]',
+  '  node dist/cli.js trace CORPUS.json JOURNAL_DIR [EVENT_ID]',
   '  node dist/cli.js worklist CORPUS.json JOURNAL FILTER.json',
   '  node dist/cli.js decision CORPUS.json JOURNAL REQUEST.json',
   '  node dist/cli.js status CORPUS.json JOURNAL',
@@ -42,7 +45,29 @@ function run(args: string[]): unknown {
   if (command==='verify' && (args.length===2 || args.length===3)) {
     return verify(first!,second);
   }
-  const sizes={analyze:2,coverage:2,dossier:3,provenance:3,preview:4,concordance:3,fingerprint:2,revise:3,search:3,worklist:4,decision:4,status:3,compare:4,issue:5};
+  if (command==='search' || command==='query') {
+    if (args.length!==3 && args.length!==4) {
+      throw new InputError('usage',help);
+    }
+    const corpus=readCorpus(load(first!));
+    const input=load(second!);
+    let journalPath=third;
+    if (!journalPath && input && typeof input==='object' && !Array.isArray(input)
+        && typeof (input as { journal?: unknown }).journal==='string') {
+      journalPath=(input as { journal: string }).journal;
+    }
+    const journal=journalPath ? new Journal(journalPath,corpus).load() : undefined;
+    return unifiedSearch(corpus,input,journal);
+  }
+  if (command==='trace') {
+    if (args.length!==3 && args.length!==4) {
+      throw new InputError('usage',help);
+    }
+    const corpus=readCorpus(load(first!));
+    const journal=new Journal(second!,corpus).load();
+    return traceBasis(corpus,journal,third ?? null);
+  }
+  const sizes={analyze:2,coverage:2,dossier:3,provenance:3,preview:4,concordance:3,fingerprint:2,revise:3,worklist:4,decision:4,status:3,compare:4,issue:5};
   const op=command as keyof typeof sizes;
   if (!Object.hasOwn(sizes,op) || args.length!==sizes[op]) {
     throw new InputError('usage',help);
@@ -67,8 +92,6 @@ function run(args: string[]): unknown {
       return concordance(corpus,load(second!));
     case 'coverage':
       return coverage(corpus);
-    case 'search':
-      return search(corpus,load(second!));
     case 'status':
       return new Journal(second!,corpus).status();
     case 'decision':

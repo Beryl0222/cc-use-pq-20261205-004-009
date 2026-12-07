@@ -4,7 +4,7 @@ import { ExtractLexicon } from './lexicon.js';
 import { clauses, OffsetText, type Clause } from './offset.js';
 import { findDates } from './date.js';
 
-interface Request {
+export interface QuoteRequest {
   query: string;
   audience: 'public' | 'internal';
   from: number | null;
@@ -21,7 +21,7 @@ interface Chunk {
   tokens: string[];
 }
 
-function readRequest(input: unknown): Request {
+export function readQuoteRequest(input: unknown): QuoteRequest {
   const row=obj(input,'检索');
   keys(row,['query','audience','from','to','offset','limit'],'检索');
   const from=row.from === undefined ? null : int(row.from,1900,2100,'最早年份');
@@ -33,7 +33,7 @@ function readRequest(input: unknown): Request {
   };
 }
 
-function documents(corpus: Corpus, request: Request): Chunk[] {
+export function documents(corpus: Corpus, request: QuoteRequest): Chunk[] {
   const chunks: Chunk[]=[];
   for (const interview of corpus.interviews) {
     if (request.audience==='public' && interview.access!=='public') {
@@ -66,7 +66,7 @@ function count(values: readonly string[]): Map<string,number> {
   return result;
 }
 
-interface SearchHit {
+export interface SearchHit {
   interview: string;
   turn: string;
   start: number;
@@ -77,8 +77,12 @@ interface SearchHit {
   keywords: string[];
 }
 
-export function search(corpus: Corpus, input: unknown) {
-  const request=readRequest(input);
+/**
+ * Scores every visible clause for the request. Ranking is deterministic and
+ * audience-scoped: in the public scope internal interviews never become chunks,
+ * so they cannot affect scores, document frequencies or paging.
+ */
+export function rankQuotes(corpus: Corpus, request: QuoteRequest): SearchHit[] {
   const lexicon=new ExtractLexicon(corpus.entities);
   const query=new OffsetText(request.query);
   const terms=[...new Set(query.tokens())];
@@ -130,6 +134,12 @@ export function search(corpus: Corpus, input: unknown) {
   }
   results.sort((a,b)=>b.score-a.score || a.interview.localeCompare(b.interview,'en')
     || a.turn.localeCompare(b.turn,'en') || a.start-b.start);
+  return results;
+}
+
+export function search(corpus: Corpus, input: unknown) {
+  const request=readQuoteRequest(input);
+  const results=rankQuotes(corpus,request);
   const next=request.offset+request.limit;
   return {total:results.length,next:next<results.length ? next : null,items:results.slice(request.offset,next)};
 }

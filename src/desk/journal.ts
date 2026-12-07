@@ -24,7 +24,7 @@ export interface Receipt {
   operation: Change['operation'];
 }
 
-interface State {
+export interface JournalState {
   edition: string;
   generation: string | null;
   decisions: Decision[];
@@ -102,7 +102,7 @@ export class Journal {
     }
   }
 
-  load(): State {
+  load(): JournalState {
     const collected=new Map<string,Decision>();
     const requests=new Set<string>();
     const receipts: Receipt[]=[];

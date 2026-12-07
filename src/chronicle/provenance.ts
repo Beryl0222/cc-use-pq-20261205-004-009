@@ -57,7 +57,7 @@ function opposition(a: Claim,b: Claim): boolean {
     || (b.stance==='affirmed' && a.stance==='negated'));
 }
 
-function relationships(event: Event): {items:Link[]; truncated:boolean; examined:number} {
+export function relationships(event: Event): {items:Link[]; truncated:boolean; examined:number} {
   const rows=event.claims.slice(0,128);
   const patterns=rows.map(claim=>fingerprint(claim.source.quote));
   const links: Link[]=[];

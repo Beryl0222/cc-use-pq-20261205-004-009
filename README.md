@@ -12,6 +12,10 @@
 
 查看 `node dist/cli.js --help`。 `analyze` 返回事件、引文和待核对项，包含内部材料，应交给资料管理员。 `coverage` 和 `worklist` 供管理员找到未识别证词。 `search`、`dossier`、`concordance` 默认公开语料范围，可在本地编辑场景显式选内部。 `provenance` 默认内部，用于查看可能同源的证词。近似文字仅供比对，来源独立性由受访者及访谈组决定。
 
+`search` 与 `query` 是同一个统一检索：请求仍为 `{query,audience,from,to,offset,limit}`，另可带 `conclusionOffset`、`conclusionLimit` 和 `journal`（编辑工作区目录，也可作为命令行第三参数）。返回同时给出两部分：`quotes`（与顶层 `items` 同一分页）是可定位的原话，每条带 UTF-16 `start/end`、`claimIds`、`eventIds`、`kind`（`adopted`、`supporting`、`opposing`、`context`、`text`）、`access` 和取自当前语料的 `corpusVersion`；`conclusions` 是事件结论，按“已采信决定 → 有效审读 → 独立印证 → 争议 → 已过期 → 已撤回 → 未证实”的层级排序，文本相关分只在同级内起作用，因此旧别名或拆名命中的低质量证词不会排到最终采信记录之前。每条结论带 `group`（`active`、`withdrawn`、`stale`、`disputed`、`unconfirmed`）、`disposition`、当前 `decision` 与 `decisionState`、当前 `corpusVersion`、决定代次收据记录的 `decidedCorpusVersion`、完整 `trail`、采信依据 `adopted`、`supporting`、与采信结论相关的 `opposing` 相反说法，以及仅由可见证词算出的 `associations`（独立见证组、同源/同报道关联候选）。顶层 `groups` 明确列出已撤回、仍有效、已过期的结论编号和只有文字匹配的 `textOnly` 原话。公开范围下，内部访谈不进入原话排名、事件投影、见证聚类或关联候选；引用原话时以 `corpusVersion` 与 `access` 标明它当时所在的语料快照和证据范围。
+
+新稿更正年代或别名后，旧决定会因事件版本变化变为 `stale`，但收据仍保存决定当时的语料指纹（`receipt.input`）。用 `trace CORPUS.json JOURNAL [EVENT_ID]` 可拿任一保存的语料快照复核某事件的旧依据：不传事件返回全部有历史的事件；返回 `corpusMatchesDecisionSnapshot`、`decisionState`、`basis.date` 与完整引文（含受访人/录音组代号，供内部追查）。对更正后的新语料追踪会报告版本不一致，改用决定时的旧语料文件即可复原当时采信的年份与引文。
+
 创建空的编辑工作目录后，用 `decision` 录入修订 JSON。外层是 `request`、`expected`、`operation`，首次代次为 null，随后使用 `status` 回传的 generation。设置动作传 `action: "set"` 和 `choice`，决定包含 event、version、action（approve、hold 或 reject）、editor、note、selected。批准选择属于当前事件的原话，其他动作使用空数组。撤回决定用 withdraw 动作并附 event 和 editor。相同的请求可原样重试。
 
 用 `fingerprint` 得到语料摘要，`revise` 接受 base 和 updates。支持范围更新（access）、更正原文（replace_text）和别名变更（alias），返回新语料。每次更正按原文位置和原值提交，可用 `compare` 查看事件和编辑决定的变化。新语料应另存为新文件。
